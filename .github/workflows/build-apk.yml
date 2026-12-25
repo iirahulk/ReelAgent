@@ -1,9 +1,13 @@
-name: Build ReelAgent Debug APK
+name: Build & Publish ReelAgent APK
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -30,3 +34,19 @@ jobs:
         with:
           name: ReelAgent-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Attach APK to v1.0.0 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != v* ]]; then
+            TAG="v1.0.0"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" app/build/outputs/apk/debug/app-debug.apk --clobber
+          else
+            gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
+              --title "ReelAgent $TAG (Samsung S24 Debug APK)" \
+              --notes "AI-powered 9:16 vertical video editor for Samsung S24."
+          fi
